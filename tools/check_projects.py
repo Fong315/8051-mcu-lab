@@ -1,6 +1,7 @@
 """Check Keil input paths and local includes, without invoking a compiler."""
 import json
 import re
+import argparse
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -34,12 +35,18 @@ def inspect(project):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strict", action="store_true", help="also fail on missing local dependencies")
+    args = parser.parse_args()
+    incomplete = 0
     projects = sorted(ROOT.glob("*/*.uvproj"))
     unexpected = set()
     for project in projects:
         missing = inspect(project)
+        incomplete += bool(missing)
         print(project.parent.name, ", ".join(sorted(missing)) or "OK")
         unexpected.update(missing - LOCAL.keys())
     print(f"{len(projects)} projects, {len(unexpected)} unexpected missing inputs")
-    if unexpected or not projects:
+    print(f"{len(projects) - incomplete} resolved, {incomplete} partial")
+    if unexpected or not projects or (args.strict and incomplete):
         raise SystemExit(1)
